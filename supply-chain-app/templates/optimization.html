@@ -3,10 +3,36 @@
 {% block content %}
 <div class="page-header">
     <h1>Multi-Objective Optimization</h1>
-    <p>NSGA-II style Pareto optimization for supplier and route selection. Demand used: <strong>{{ demand }}</strong></p>
+    <p>NSGA-II style Pareto optimization for supplier and route selection.</p>
+</div>
+
+<!-- Interactive demand input -->
+<div class="card interactive-card">
+    <h2>Configure Optimization</h2>
+    <form method="POST" class="inline-form">
+        <div class="form-row">
+            <div class="form-group-inline">
+                <label for="demand">Demand Quantity (units)</label>
+                <input type="number" id="demand" name="demand"
+                       value="{{ demand }}" min="10" max="2000"
+                       class="input-field input-sm">
+            </div>
+            <button type="submit" class="btn btn-primary">Re-optimize</button>
+        </div>
+        <p class="hint">Change the demand value to see how supplier/route rankings shift.</p>
+    </form>
+    <!-- Live JSON calculator -->
+    <div style="margin-top:12px;">
+        <button class="btn btn-outline btn-sm" onclick="quickOptimize()">Quick Optimize (live result)</button>
+        <div id="quick-result" class="quick-result-box" style="display:none;"></div>
+    </div>
 </div>
 
 <div class="metrics-row">
+    <div class="metric-card">
+        <div class="metric-label">Demand Used</div>
+        <div class="metric-value text-blue">{{ demand }}</div>
+    </div>
     <div class="metric-card">
         <div class="metric-label">Total Combinations</div>
         <div class="metric-value">{{ result.all_solutions | length }}</div>
@@ -18,10 +44,6 @@
     <div class="metric-card">
         <div class="metric-label">Best Supplier</div>
         <div class="metric-value text-green">{{ result.best_solution.supplier_name }}</div>
-    </div>
-    <div class="metric-card">
-        <div class="metric-label">Best Route</div>
-        <div class="metric-value text-green">{{ result.best_solution.route_name }}</div>
     </div>
     <div class="metric-card">
         <div class="metric-label">Min Cost</div>
@@ -107,5 +129,28 @@
 <script>
 var chartData = {{ chart_json | safe }};
 Plotly.newPlot('pareto-chart', chartData.data, chartData.layout, {responsive: true});
+
+function quickOptimize() {
+    var demand = document.getElementById('demand').value;
+    var box = document.getElementById('quick-result');
+    box.style.display = 'block';
+    box.innerHTML = '<em>Running optimization...</em>';
+    fetch('/sc/optimize', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({demand: parseInt(demand)})
+    })
+    .then(r => r.json())
+    .then(d => {
+        box.innerHTML = '<strong>Quick Result</strong><br>' +
+            'Supplier: <strong>' + d.best_supplier + '</strong> | ' +
+            'Route: <strong>' + d.best_route + '</strong> | ' +
+            'Cost: ' + d.cost + ' | ' +
+            'Delivery: ' + d.delivery_time + ' days | ' +
+            'Service: ' + d.service_level + '% | ' +
+            'Pareto solutions: ' + d.pareto_count;
+    })
+    .catch(() => { box.innerHTML = '<span class="text-red">Error running optimization.</span>'; });
+}
 </script>
 {% endblock %}

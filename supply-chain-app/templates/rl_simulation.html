@@ -6,6 +6,45 @@
     <p>Q-Learning agent trained over 300 episodes. Adapts decisions based on real-time IoT conditions.</p>
 </div>
 
+<!-- Interactive state input -->
+<div class="card interactive-card">
+    <h2>Set Supply Chain State</h2>
+    <form method="POST" class="inline-form">
+        <div class="form-row">
+            <div class="form-group-inline">
+                <label for="demand_level">Demand Level</label>
+                <select id="demand_level" name="demand_level" class="input-field input-sm">
+                    {% for lvl in ["very_low", "low", "medium", "high", "very_high"] %}
+                    <option value="{{ lvl }}" {% if demand_level == lvl %}selected{% endif %}>{{ lvl | replace("_", " ") | title }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group-inline">
+                <label for="traffic_level">Traffic Level</label>
+                <select id="traffic_level" name="traffic_level" class="input-field input-sm">
+                    {% for lvl in ["free", "light", "moderate", "heavy", "gridlock"] %}
+                    <option value="{{ lvl }}" {% if traffic_level == lvl %}selected{% endif %}>{{ lvl | title }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group-inline">
+                <label for="avail_level">Supplier Availability</label>
+                <select id="avail_level" name="avail_level" class="input-field input-sm">
+                    {% for lvl in ["scarce", "limited", "normal", "good", "excellent"] %}
+                    <option value="{{ lvl }}" {% if avail_level == lvl %}selected{% endif %}>{{ lvl | title }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <button type="submit" class="btn btn-primary">Run RL Agent</button>
+        </div>
+    </form>
+    <!-- Live decision without page reload -->
+    <div style="margin-top:12px;">
+        <button class="btn btn-outline btn-sm" onclick="quickDecide()">Quick Decide (live)</button>
+        <div id="quick-rl-result" class="quick-result-box" style="display:none;"></div>
+    </div>
+</div>
+
 <div class="two-col-layout">
     <div class="card">
         <h2>Current IoT State (Input)</h2>
@@ -32,9 +71,16 @@
         <h2>RL Agent Decision</h2>
         <div class="rl-decision">
             <div class="decision-item">
-                <span class="decision-label">State</span>
-                <span class="decision-value">Demand: {{ result.best_decision.state.demand }},
-                Traffic: {{ result.best_decision.state.traffic }}</span>
+                <span class="decision-label">Demand</span>
+                <span class="decision-value">{{ result.best_decision.state.demand | replace("_"," ") | title }}</span>
+            </div>
+            <div class="decision-item">
+                <span class="decision-label">Traffic</span>
+                <span class="decision-value">{{ result.best_decision.state.traffic | title }}</span>
+            </div>
+            <div class="decision-item">
+                <span class="decision-label">Availability</span>
+                <span class="decision-value">{{ result.best_decision.state.availability | title }}</span>
             </div>
             <div class="decision-item">
                 <span class="decision-label">Selected Supplier</span>
@@ -47,10 +93,6 @@
             <div class="decision-item">
                 <span class="decision-label">Expected Reward</span>
                 <span class="decision-value"><strong>{{ result.best_decision.expected_reward }}</strong></span>
-            </div>
-            <div class="decision-item">
-                <span class="decision-label">Action Index</span>
-                <span class="decision-value">{{ result.best_decision.action }}</span>
             </div>
         </div>
     </div>
@@ -92,5 +134,28 @@
 <script>
 var chartData = {{ chart_json | safe }};
 Plotly.newPlot('rl-chart', chartData.data, chartData.layout, {responsive: true});
+
+function quickDecide() {
+    var demand = document.getElementById('demand_level').value;
+    var traffic = document.getElementById('traffic_level').value;
+    var avail = document.getElementById('avail_level').value;
+    var box = document.getElementById('quick-rl-result');
+    box.style.display = 'block';
+    box.innerHTML = '<em>Querying RL agent...</em>';
+    fetch('/sc/rl-decide', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({demand_level: demand, traffic_level: traffic, avail_level: avail})
+    })
+    .then(r => r.json())
+    .then(d => {
+        var dec = d.decision;
+        box.innerHTML = '<strong>Decision</strong><br>' +
+            'Supplier: <strong>' + dec.supplier + '</strong> | ' +
+            'Route: <strong>' + dec.route + '</strong> | ' +
+            'Expected Reward: ' + dec.expected_reward;
+    })
+    .catch(() => { box.innerHTML = '<span class="text-red">Error contacting RL agent.</span>'; });
+}
 </script>
 {% endblock %}

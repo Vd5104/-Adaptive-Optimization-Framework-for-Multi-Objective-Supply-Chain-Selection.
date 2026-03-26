@@ -43,7 +43,9 @@
             </div>
             <div class="snapshot-item">
                 <span class="snapshot-label">Traffic</span>
-                <span class="snapshot-value iot-{{ snapshot.traffic }}" id="snap-traffic">{{ snapshot.traffic | upper }}</span>
+                <span class="snapshot-value" id="snap-traffic-wrap">
+                    <span class="iot-{{ snapshot.traffic }}" id="snap-traffic">{{ snapshot.traffic | upper }}</span>
+                </span>
             </div>
             <div class="snapshot-item">
                 <span class="snapshot-label">Vehicle Load</span>
@@ -55,6 +57,7 @@
             </div>
         </div>
         <button class="btn btn-primary" onclick="refreshIoT()">Refresh Reading</button>
+        <span id="refresh-status" style="margin-left:10px;font-size:0.85em;color:#64748b;"></span>
     </div>
 
     <div class="card">
@@ -130,17 +133,24 @@ var chartData = {{ chart_json | safe }};
 Plotly.newPlot('iot-chart', chartData.data, chartData.layout, {responsive: true});
 
 function refreshIoT() {
-    fetch('/api/iot-refresh')
+    var status = document.getElementById('refresh-status');
+    status.textContent = 'Refreshing...';
+    fetch('/sc/iot-refresh')
         .then(r => r.json())
         .then(data => {
             document.getElementById('snap-time').textContent = data.timestamp;
-            document.getElementById('snap-traffic').textContent = data.traffic.toUpperCase();
+            var trafficEl = document.getElementById('snap-traffic');
+            trafficEl.textContent = data.traffic.toUpperCase();
+            trafficEl.className = 'iot-' + data.traffic;
             document.getElementById('snap-load').textContent = data.vehicle_load + '%';
             document.getElementById('snap-temp').textContent = data.temperature + '°C';
-        });
+            status.textContent = 'Updated just now';
+            setTimeout(() => { status.textContent = ''; }, 3000);
+        })
+        .catch(() => { status.textContent = 'Refresh failed.'; });
 }
 
-// Auto-refresh every 10 seconds
-setInterval(refreshIoT, 10000);
+// Auto-refresh every 15 seconds
+setInterval(refreshIoT, 15000);
 </script>
 {% endblock %}

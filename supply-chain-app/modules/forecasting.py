@@ -6,15 +6,13 @@ Uses Random Forest to predict future demand based on historical data.
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import RandomForestRegressor
-from sklearn.model_selection import train_test_split
 from sklearn.metrics import mean_squared_error
-import json
 
 
 def generate_synthetic_dataset():
     """Generate a synthetic demand dataset if user does not upload one."""
     np.random.seed(42)
-    n = 120  # 10 years of monthly data
+    n = 120
     dates = pd.date_range(start="2015-01-01", periods=n, freq="MS")
     trend = np.linspace(100, 250, n)
     seasonality = 30 * np.sin(2 * np.pi * np.arange(n) / 12)
@@ -42,7 +40,6 @@ def engineer_features(df):
     df["month_sin"] = np.sin(2 * np.pi * df["month"] / 12)
     df["month_cos"] = np.cos(2 * np.pi * df["month"] / 12)
     df["row_index"] = np.arange(len(df))
-    # Lag features
     df["lag_1"] = df["demand"].shift(1)
     df["lag_3"] = df["demand"].shift(3)
     df["lag_12"] = df["demand"].shift(12)
@@ -51,11 +48,12 @@ def engineer_features(df):
     return df
 
 
-def run_forecast(df):
+def run_forecast(df, horizon=12):
     """
     Train a Random Forest model and return forecast results.
-    Returns a dict with actual values, predicted values, future forecast, and metrics.
+    horizon: number of future months to predict (1-24).
     """
+    horizon = max(1, min(24, int(horizon)))
     df = engineer_features(df)
 
     feature_cols = [
@@ -67,7 +65,6 @@ def run_forecast(df):
     y = df["demand"].values
     dates = df["date"].dt.strftime("%Y-%m-%d").tolist()
 
-    # Train/test split (last 20% as test)
     split = int(len(X) * 0.8)
     X_train, X_test = X[:split], X[split:]
     y_train, y_test = y[:split], y[split:]
@@ -77,18 +74,17 @@ def run_forecast(df):
 
     y_pred = model.predict(X_test)
 
-    # Metrics
     rmse = float(np.sqrt(mean_squared_error(y_test, y_pred)))
     mape = float(np.mean(np.abs((y_test - y_pred) / (y_test + 1e-9))) * 100)
 
-    # Future forecast (next 12 months)
+    # Future forecast for `horizon` months
     last_row = df.iloc[-1]
     last_index = int(last_row["row_index"])
     future_dates = []
     future_preds = []
 
     recent_demand = list(df["demand"].values[-12:])
-    for i in range(1, 13):
+    for i in range(1, horizon + 1):
         future_date = pd.Timestamp(df["date"].iloc[-1]) + pd.DateOffset(months=i)
         m = future_date.month
         y_val = future_date.year
@@ -121,5 +117,6 @@ def run_forecast(df):
         "metrics": {
             "rmse": round(rmse, 3),
             "mape": round(mape, 3)
-        }
+        },
+        "horizon": horizon
     }

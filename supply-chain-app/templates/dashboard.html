@@ -4,34 +4,39 @@
 <div class="page-header">
     <h1>Integrated Dashboard</h1>
     <p>Complete overview of all modules: Forecasting → Optimization → RL → IoT. All results in one view.</p>
-    <a href="/api/run-all" target="_blank" class="btn btn-outline btn-sm">Re-run Full Pipeline (JSON)</a>
+    <button class="btn btn-outline btn-sm" onclick="runFullPipeline()">Re-run Full Pipeline</button>
+</div>
+
+<!-- Pipeline result banner (hidden until run) -->
+<div id="pipeline-banner" class="pipeline-banner" style="display:none;">
+    <div id="pipeline-status">Running...</div>
 </div>
 
 <!-- KPI Row -->
 <div class="metrics-row">
     <div class="metric-card">
         <div class="metric-label">Forecast RMSE</div>
-        <div class="metric-value text-blue">{{ forecast_result.metrics.rmse }}</div>
+        <div class="metric-value text-blue" id="kpi-rmse">{{ forecast_result.metrics.rmse }}</div>
     </div>
     <div class="metric-card">
         <div class="metric-label">Forecast MAPE (%)</div>
-        <div class="metric-value text-green">{{ forecast_result.metrics.mape }}</div>
+        <div class="metric-value text-green" id="kpi-mape">{{ forecast_result.metrics.mape }}</div>
     </div>
     <div class="metric-card">
         <div class="metric-label">Next Month Demand</div>
-        <div class="metric-value text-blue">{{ forecast_result.future_predicted[0] }}</div>
+        <div class="metric-value text-blue" id="kpi-demand">{{ forecast_result.future_predicted[0] }}</div>
     </div>
     <div class="metric-card">
         <div class="metric-label">Best Supplier</div>
-        <div class="metric-value">{{ opt_result.best_solution.supplier_name }}</div>
+        <div class="metric-value" id="kpi-supplier">{{ opt_result.best_solution.supplier_name }}</div>
     </div>
     <div class="metric-card">
         <div class="metric-label">Best Route</div>
-        <div class="metric-value">{{ opt_result.best_solution.route_name }}</div>
+        <div class="metric-value" id="kpi-route">{{ opt_result.best_solution.route_name }}</div>
     </div>
     <div class="metric-card">
         <div class="metric-label">Service Level</div>
-        <div class="metric-value text-green">{{ opt_result.best_solution.service_level }}%</div>
+        <div class="metric-value text-green" id="kpi-service">{{ opt_result.best_solution.service_level }}%</div>
     </div>
 </div>
 
@@ -41,23 +46,23 @@
     <div class="banner-grid">
         <div class="banner-item">
             <span class="banner-label">Traffic</span>
-            <span class="banner-value iot-{{ iot_snapshot.traffic }}">{{ iot_snapshot.traffic | upper }}</span>
+            <span class="banner-value iot-{{ iot_snapshot.traffic }}" id="rl-traffic">{{ iot_snapshot.traffic | upper }}</span>
         </div>
         <div class="banner-item">
             <span class="banner-label">Vehicle Load</span>
-            <span class="banner-value">{{ iot_snapshot.vehicle_load }}%</span>
+            <span class="banner-value" id="rl-load">{{ iot_snapshot.vehicle_load }}%</span>
         </div>
         <div class="banner-item">
             <span class="banner-label">Recommended Supplier</span>
-            <span class="banner-value text-green"><strong>{{ rl_result.best_decision.supplier }}</strong></span>
+            <span class="banner-value text-green"><strong id="rl-supplier">{{ rl_result.best_decision.supplier }}</strong></span>
         </div>
         <div class="banner-item">
             <span class="banner-label">Recommended Route</span>
-            <span class="banner-value text-blue"><strong>{{ rl_result.best_decision.route }}</strong></span>
+            <span class="banner-value text-blue"><strong id="rl-route">{{ rl_result.best_decision.route }}</strong></span>
         </div>
         <div class="banner-item">
             <span class="banner-label">Expected Reward</span>
-            <span class="banner-value">{{ rl_result.best_decision.expected_reward }}</span>
+            <span class="banner-value" id="rl-reward">{{ rl_result.best_decision.expected_reward }}</span>
         </div>
     </div>
 </div>
@@ -92,10 +97,10 @@
             </thead>
             <tbody>
                 <tr><td>Total Combinations</td><td>{{ opt_result.all_solutions | length }}</td></tr>
-                <tr><td>Pareto Optimal</td><td>{{ opt_result.num_pareto }}</td></tr>
-                <tr><td>Best Cost</td><td>{{ opt_result.best_solution.cost }}</td></tr>
-                <tr><td>Delivery Time</td><td>{{ opt_result.best_solution.delivery_time }} days</td></tr>
-                <tr><td>Carbon Emissions</td><td>{{ opt_result.best_solution.carbon_emissions }} kg</td></tr>
+                <tr><td>Pareto Optimal</td><td id="sum-pareto">{{ opt_result.num_pareto }}</td></tr>
+                <tr><td>Best Cost</td><td id="sum-cost">{{ opt_result.best_solution.cost }}</td></tr>
+                <tr><td>Delivery Time</td><td id="sum-delivery">{{ opt_result.best_solution.delivery_time }} days</td></tr>
+                <tr><td>Carbon Emissions</td><td id="sum-carbon">{{ opt_result.best_solution.carbon_emissions }} kg</td></tr>
             </tbody>
         </table>
     </div>
@@ -134,5 +139,43 @@ Plotly.newPlot('dash-forecast', fcChart.data, fcChart.layout, {responsive: true}
 Plotly.newPlot('dash-pareto', ptChart.data, ptChart.layout, {responsive: true});
 Plotly.newPlot('dash-rl', rlChart.data, rlChart.layout, {responsive: true});
 Plotly.newPlot('dash-iot', iotChart.data, iotChart.layout, {responsive: true});
+
+function runFullPipeline() {
+    var banner = document.getElementById('pipeline-banner');
+    var status = document.getElementById('pipeline-status');
+    banner.style.display = 'block';
+    status.innerHTML = '⏳ Running full pipeline — forecasting → optimization → RL → IoT...';
+    banner.className = 'pipeline-banner pipeline-running';
+
+    fetch('/sc/run-all', {method: 'POST'})
+        .then(r => r.json())
+        .then(d => {
+            // Update KPIs
+            document.getElementById('kpi-rmse').textContent = d.metrics.rmse;
+            document.getElementById('kpi-mape').textContent = d.metrics.mape;
+            document.getElementById('kpi-demand').textContent = d.next_month_demand;
+            document.getElementById('kpi-supplier').textContent = d.best_supplier;
+            document.getElementById('kpi-route').textContent = d.best_route;
+            document.getElementById('kpi-service').textContent = d.service_level + '%';
+            // Update RL panel
+            document.getElementById('rl-traffic').textContent = d.iot.traffic.toUpperCase();
+            document.getElementById('rl-load').textContent = d.iot.vehicle_load + '%';
+            document.getElementById('rl-supplier').textContent = d.rl_supplier;
+            document.getElementById('rl-route').textContent = d.rl_route;
+            document.getElementById('rl-reward').textContent = d.rl_reward;
+            // Update table
+            document.getElementById('sum-pareto').textContent = d.pareto_count;
+            document.getElementById('sum-cost').textContent = d.best_cost;
+            document.getElementById('sum-delivery').textContent = d.best_delivery_time + ' days';
+
+            banner.className = 'pipeline-banner pipeline-success';
+            status.innerHTML = '✅ Pipeline complete! Supplier: <strong>' + d.best_supplier + '</strong>, Route: <strong>' + d.best_route + '</strong>, Next demand: <strong>' + d.next_month_demand + '</strong>';
+            setTimeout(() => { banner.style.display = 'none'; }, 6000);
+        })
+        .catch(err => {
+            banner.className = 'pipeline-banner pipeline-error';
+            status.innerHTML = '❌ Error running pipeline. Please try again.';
+        });
+}
 </script>
 {% endblock %}

@@ -3,7 +3,23 @@
 {% block content %}
 <div class="page-header">
     <h1>Demand Forecast</h1>
-    <p>Random Forest model trained on historical data. Predicting future demand for the next 12 months.</p>
+    <p>Random Forest model trained on historical data. Predicting future demand for the next <strong>{{ horizon }}</strong> months.</p>
+</div>
+
+<!-- Interactive horizon control -->
+<div class="card interactive-card">
+    <h2>Configure Forecast</h2>
+    <form method="POST" class="inline-form">
+        <div class="form-row">
+            <div class="form-group-inline">
+                <label for="horizon">Forecast Horizon (months)</label>
+                <input type="number" id="horizon" name="horizon"
+                       value="{{ horizon }}" min="1" max="24"
+                       class="input-field input-sm">
+            </div>
+            <button type="submit" class="btn btn-primary">Re-run Forecast</button>
+        </div>
+    </form>
 </div>
 
 <div class="metrics-row">
@@ -29,7 +45,7 @@
     </div>
     <div class="metric-card">
         <div class="metric-label">Forecast Horizon</div>
-        <div class="metric-value">12 months</div>
+        <div class="metric-value">{{ horizon }} months</div>
     </div>
 </div>
 
@@ -39,7 +55,7 @@
 </div>
 
 <div class="card">
-    <h2>12-Month Future Forecast</h2>
+    <h2>{{ horizon }}-Month Future Forecast</h2>
     <div class="table-wrapper">
         <table class="data-table">
             <thead>
