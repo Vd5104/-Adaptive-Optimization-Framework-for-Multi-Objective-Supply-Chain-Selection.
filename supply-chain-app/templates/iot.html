@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% block title %}IoT Simulation{% endblock %}
+{% block content %}
+<div class="page-header">
+    <h1>IoT Simulation Layer</h1>
+    <p>Real-time simulated sensor data for traffic conditions, vehicle load, and temperature over the last 24 hours.</p>
+</div>
+
+<div class="metrics-row">
+    <div class="metric-card">
+        <div class="metric-label">Avg Vehicle Load</div>
+        <div class="metric-value text-blue">{{ summary.avg_load }}%</div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-label">Max Load</div>
+        <div class="metric-value text-red">{{ summary.max_load }}%</div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-label">Avg Temperature</div>
+        <div class="metric-value">{{ summary.avg_temp }}°C</div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-label">Avg Traffic Index</div>
+        <div class="metric-value">{{ summary.avg_traffic_index }}/3</div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-label">High Traffic Hours</div>
+        <div class="metric-value text-red">{{ summary.high_traffic_hours }}</div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-label">Total Readings</div>
+        <div class="metric-value">{{ summary.total_readings }}</div>
+    </div>
+</div>
+
+<div class="two-col-layout">
+    <div class="card highlight-card">
+        <h2>Latest Sensor Reading</h2>
+        <div class="iot-snapshot">
+            <div class="snapshot-item">
+                <span class="snapshot-label">Timestamp</span>
+                <span class="snapshot-value" id="snap-time">{{ snapshot.timestamp }}</span>
+            </div>
+            <div class="snapshot-item">
+                <span class="snapshot-label">Traffic</span>
+                <span class="snapshot-value iot-{{ snapshot.traffic }}" id="snap-traffic">{{ snapshot.traffic | upper }}</span>
+            </div>
+            <div class="snapshot-item">
+                <span class="snapshot-label">Vehicle Load</span>
+                <span class="snapshot-value" id="snap-load">{{ snapshot.vehicle_load }}%</span>
+            </div>
+            <div class="snapshot-item">
+                <span class="snapshot-label">Temperature</span>
+                <span class="snapshot-value" id="snap-temp">{{ snapshot.temperature }}°C</span>
+            </div>
+        </div>
+        <button class="btn btn-primary" onclick="refreshIoT()">Refresh Reading</button>
+    </div>
+
+    <div class="card">
+        <h2>Traffic Distribution (24h)</h2>
+        <div class="traffic-bars">
+            {% set low_count = history | selectattr('traffic', 'equalto', 'low') | list | length %}
+            {% set med_count = history | selectattr('traffic', 'equalto', 'medium') | list | length %}
+            {% set high_count = history | selectattr('traffic', 'equalto', 'high') | list | length %}
+            {% set total = history | length %}
+            <div class="traffic-bar-item">
+                <span class="tb-label">Low</span>
+                <div class="tb-bar">
+                    <div class="tb-fill tb-low" style="width: {{ (low_count / total * 100) | round }}%"></div>
+                </div>
+                <span class="tb-count">{{ low_count }}h</span>
+            </div>
+            <div class="traffic-bar-item">
+                <span class="tb-label">Medium</span>
+                <div class="tb-bar">
+                    <div class="tb-fill tb-medium" style="width: {{ (med_count / total * 100) | round }}%"></div>
+                </div>
+                <span class="tb-count">{{ med_count }}h</span>
+            </div>
+            <div class="traffic-bar-item">
+                <span class="tb-label">High</span>
+                <div class="tb-bar">
+                    <div class="tb-fill tb-high" style="width: {{ (high_count / total * 100) | round }}%"></div>
+                </div>
+                <span class="tb-count">{{ high_count }}h</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <h2>Vehicle Load &amp; Traffic Trend (24h)</h2>
+    <div id="iot-chart" class="chart-container"></div>
+</div>
+
+<div class="card">
+    <h2>Hourly Readings</h2>
+    <div class="table-wrapper">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Timestamp</th>
+                    <th>Traffic</th>
+                    <th>Vehicle Load (%)</th>
+                    <th>Temperature (°C)</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for reading in history %}
+                <tr>
+                    <td>{{ reading.timestamp }}</td>
+                    <td><span class="badge badge-{{ reading.traffic }}">{{ reading.traffic | upper }}</span></td>
+                    <td>{{ reading.vehicle_load }}</td>
+                    <td>{{ reading.temperature }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="nav-buttons">
+    <a href="{{ url_for('rl_simulation') }}" class="btn btn-outline">&larr; Back to RL Agent</a>
+    <a href="{{ url_for('dashboard') }}" class="btn btn-primary">View Dashboard &rarr;</a>
+</div>
+
+<script>
+var chartData = {{ chart_json | safe }};
+Plotly.newPlot('iot-chart', chartData.data, chartData.layout, {responsive: true});
+
+function refreshIoT() {
+    fetch('/api/iot-refresh')
+        .then(r => r.json())
+        .then(data => {
+            document.getElementById('snap-time').textContent = data.timestamp;
+            document.getElementById('snap-traffic').textContent = data.traffic.toUpperCase();
+            document.getElementById('snap-load').textContent = data.vehicle_load + '%';
+            document.getElementById('snap-temp').textContent = data.temperature + '°C';
+        });
+}
+
+// Auto-refresh every 10 seconds
+setInterval(refreshIoT, 10000);
+</script>
+{% endblock %}

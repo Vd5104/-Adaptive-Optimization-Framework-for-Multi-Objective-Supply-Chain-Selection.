@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Home - Supply Chain AI{% endblock %}
+{% block content %}
+<div class="hero">
+    <h1>Intelligent Supply Chain Framework</h1>
+    <p class="hero-subtitle">An AI-powered system combining Demand Forecasting, Multi-Objective Optimization, Reinforcement Learning, and IoT Simulation</p>
+    <a href="{{ url_for('upload') }}" class="btn btn-primary btn-lg">Get Started &rarr;</a>
+    <a href="{{ url_for('dashboard') }}" class="btn btn-outline btn-lg">View Dashboard</a>
+</div>
+
+<div class="features-grid">
+    <div class="feature-card">
+        <div class="feature-icon">📈</div>
+        <h3>Demand Forecasting</h3>
+        <p>Upload historical demand data or use our synthetic dataset. A Random Forest model predicts future demand with MAPE and RMSE accuracy metrics.</p>
+        <a href="{{ url_for('forecast') }}" class="btn btn-sm">Run Forecast</a>
+    </div>
+    <div class="feature-card">
+        <div class="feature-icon">🎯</div>
+        <h3>Multi-Objective Optimization</h3>
+        <p>Pareto-optimal supplier and route selection balancing cost, delivery time, carbon emissions, and service level simultaneously.</p>
+        <a href="{{ url_for('optimization') }}" class="btn btn-sm">Optimize</a>
+    </div>
+    <div class="feature-card">
+        <div class="feature-icon">🤖</div>
+        <h3>Reinforcement Learning</h3>
+        <p>A Q-Learning agent adapts supplier/route decisions in real-time based on demand, traffic, and supplier availability states.</p>
+        <a href="{{ url_for('rl_simulation') }}" class="btn btn-sm">Run RL Agent</a>
+    </div>
+    <div class="feature-card">
+        <div class="feature-icon">📡</div>
+        <h3>IoT Simulation</h3>
+        <p>Real-time simulated sensor data for traffic conditions, vehicle load, and temperature feeds directly into the RL decision engine.</p>
+        <a href="{{ url_for('iot') }}" class="btn btn-sm">View IoT Data</a>
+    </div>
+</div>
+
+<div class="pipeline-section">
+    <h2>Integrated Pipeline</h2>
+    <div class="pipeline">
+        <div class="pipeline-step">
+            <div class="step-num">1</div>
+            <div class="step-label">Upload Data</div>
+        </div>
+        <div class="pipeline-arrow">&rarr;</div>
+        <div class="pipeline-step">
+            <div class="step-num">2</div>
+            <div class="step-label">Forecast Demand</div>
+        </div>
+        <div class="pipeline-arrow">&rarr;</div>
+        <div class="pipeline-step">
+            <div class="step-num">3</div>
+            <div class="step-label">Optimize Routes</div>
+        </div>
+        <div class="pipeline-arrow">&rarr;</div>
+        <div class="pipeline-step">
+            <div class="step-num">4</div>
+            <div class="step-label">RL Adapts</div>
+        </div>
+        <div class="pipeline-arrow">&rarr;</div>
+        <div class="pipeline-step">
+            <div class="step-num">5</div>
+            <div class="step-label">Dashboard</div>
+        </div>
+    </div>
+</div>
+{% endblock %}

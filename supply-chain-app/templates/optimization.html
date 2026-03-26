@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}Optimization Results{% endblock %}
+{% block content %}
+<div class="page-header">
+    <h1>Multi-Objective Optimization</h1>
+    <p>NSGA-II style Pareto optimization for supplier and route selection. Demand used: <strong>{{ demand }}</strong></p>
+</div>
+
+<div class="metrics-row">
+    <div class="metric-card">
+        <div class="metric-label">Total Combinations</div>
+        <div class="metric-value">{{ result.all_solutions | length }}</div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-label">Pareto Optimal</div>
+        <div class="metric-value text-blue">{{ result.num_pareto }}</div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-label">Best Supplier</div>
+        <div class="metric-value text-green">{{ result.best_solution.supplier_name }}</div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-label">Best Route</div>
+        <div class="metric-value text-green">{{ result.best_solution.route_name }}</div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-label">Min Cost</div>
+        <div class="metric-value">{{ result.best_solution.cost }}</div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-label">Service Level</div>
+        <div class="metric-value">{{ result.best_solution.service_level }}%</div>
+    </div>
+</div>
+
+<div class="card highlight-card">
+    <h2>Best Solution</h2>
+    <div class="best-solution-grid">
+        <div class="bs-item">
+            <div class="bs-label">Supplier</div>
+            <div class="bs-value">{{ result.best_solution.supplier_name }}</div>
+        </div>
+        <div class="bs-item">
+            <div class="bs-label">Route</div>
+            <div class="bs-value">{{ result.best_solution.route_name }}</div>
+        </div>
+        <div class="bs-item">
+            <div class="bs-label">Cost</div>
+            <div class="bs-value">{{ result.best_solution.cost }}</div>
+        </div>
+        <div class="bs-item">
+            <div class="bs-label">Delivery Time</div>
+            <div class="bs-value">{{ result.best_solution.delivery_time }} days</div>
+        </div>
+        <div class="bs-item">
+            <div class="bs-label">Carbon Emissions</div>
+            <div class="bs-value">{{ result.best_solution.carbon_emissions }} kg CO2</div>
+        </div>
+        <div class="bs-item">
+            <div class="bs-label">Service Level</div>
+            <div class="bs-value">{{ result.best_solution.service_level }}%</div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <h2>Pareto Front Visualization</h2>
+    <p class="card-desc">Each point is a supplier+route combination. Red diamonds are Pareto-optimal. The green star is the best balanced solution.</p>
+    <div id="pareto-chart" class="chart-container"></div>
+</div>
+
+<div class="card">
+    <h2>Pareto Optimal Solutions</h2>
+    <div class="table-wrapper">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Supplier</th>
+                    <th>Route</th>
+                    <th>Cost</th>
+                    <th>Delivery Time</th>
+                    <th>Carbon (kg CO2)</th>
+                    <th>Service Level (%)</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for sol in result.pareto_solutions %}
+                <tr {% if sol == result.best_solution %}class="highlighted-row"{% endif %}>
+                    <td>{{ sol.supplier_name }}</td>
+                    <td>{{ sol.route_name }}</td>
+                    <td>{{ sol.cost }}</td>
+                    <td>{{ sol.delivery_time }}</td>
+                    <td>{{ sol.carbon_emissions }}</td>
+                    <td>{{ sol.service_level }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="nav-buttons">
+    <a href="{{ url_for('forecast') }}" class="btn btn-outline">&larr; Back to Forecast</a>
+    <a href="{{ url_for('rl_simulation') }}" class="btn btn-primary">Next: RL Agent &rarr;</a>
+</div>
+
+<script>
+var chartData = {{ chart_json | safe }};
+Plotly.newPlot('pareto-chart', chartData.data, chartData.layout, {responsive: true});
+</script>
+{% endblock %}

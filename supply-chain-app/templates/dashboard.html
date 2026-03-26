@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% block title %}Final Dashboard{% endblock %}
+{% block content %}
+<div class="page-header">
+    <h1>Integrated Dashboard</h1>
+    <p>Complete overview of all modules: Forecasting → Optimization → RL → IoT. All results in one view.</p>
+    <a href="/api/run-all" target="_blank" class="btn btn-outline btn-sm">Re-run Full Pipeline (JSON)</a>
+</div>
+
+<!-- KPI Row -->
+<div class="metrics-row">
+    <div class="metric-card">
+        <div class="metric-label">Forecast RMSE</div>
+        <div class="metric-value text-blue">{{ forecast_result.metrics.rmse }}</div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-label">Forecast MAPE (%)</div>
+        <div class="metric-value text-green">{{ forecast_result.metrics.mape }}</div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-label">Next Month Demand</div>
+        <div class="metric-value text-blue">{{ forecast_result.future_predicted[0] }}</div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-label">Best Supplier</div>
+        <div class="metric-value">{{ opt_result.best_solution.supplier_name }}</div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-label">Best Route</div>
+        <div class="metric-value">{{ opt_result.best_solution.route_name }}</div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-label">Service Level</div>
+        <div class="metric-value text-green">{{ opt_result.best_solution.service_level }}%</div>
+    </div>
+</div>
+
+<!-- RL Decision Banner -->
+<div class="card highlight-card decision-banner">
+    <h2>RL Agent Decision (IoT-Adaptive)</h2>
+    <div class="banner-grid">
+        <div class="banner-item">
+            <span class="banner-label">Traffic</span>
+            <span class="banner-value iot-{{ iot_snapshot.traffic }}">{{ iot_snapshot.traffic | upper }}</span>
+        </div>
+        <div class="banner-item">
+            <span class="banner-label">Vehicle Load</span>
+            <span class="banner-value">{{ iot_snapshot.vehicle_load }}%</span>
+        </div>
+        <div class="banner-item">
+            <span class="banner-label">Recommended Supplier</span>
+            <span class="banner-value text-green"><strong>{{ rl_result.best_decision.supplier }}</strong></span>
+        </div>
+        <div class="banner-item">
+            <span class="banner-label">Recommended Route</span>
+            <span class="banner-value text-blue"><strong>{{ rl_result.best_decision.route }}</strong></span>
+        </div>
+        <div class="banner-item">
+            <span class="banner-label">Expected Reward</span>
+            <span class="banner-value">{{ rl_result.best_decision.expected_reward }}</span>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Grid -->
+<div class="charts-grid">
+    <div class="card">
+        <h2>Demand Forecast</h2>
+        <div id="dash-forecast" class="chart-container chart-sm"></div>
+    </div>
+    <div class="card">
+        <h2>Pareto Front</h2>
+        <div id="dash-pareto" class="chart-container chart-sm"></div>
+    </div>
+    <div class="card">
+        <h2>RL Reward Trend</h2>
+        <div id="dash-rl" class="chart-container chart-sm"></div>
+    </div>
+    <div class="card">
+        <h2>IoT Sensor Data</h2>
+        <div id="dash-iot" class="chart-container chart-sm"></div>
+    </div>
+</div>
+
+<!-- Summary Tables -->
+<div class="two-col-layout">
+    <div class="card">
+        <h2>Optimization Summary</h2>
+        <table class="data-table">
+            <thead>
+                <tr><th>Metric</th><th>Value</th></tr>
+            </thead>
+            <tbody>
+                <tr><td>Total Combinations</td><td>{{ opt_result.all_solutions | length }}</td></tr>
+                <tr><td>Pareto Optimal</td><td>{{ opt_result.num_pareto }}</td></tr>
+                <tr><td>Best Cost</td><td>{{ opt_result.best_solution.cost }}</td></tr>
+                <tr><td>Delivery Time</td><td>{{ opt_result.best_solution.delivery_time }} days</td></tr>
+                <tr><td>Carbon Emissions</td><td>{{ opt_result.best_solution.carbon_emissions }} kg</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="card">
+        <h2>IoT Summary (24h)</h2>
+        <table class="data-table">
+            <thead>
+                <tr><th>Metric</th><th>Value</th></tr>
+            </thead>
+            <tbody>
+                <tr><td>Avg Vehicle Load</td><td>{{ iot_summary.avg_load }}%</td></tr>
+                <tr><td>Max Vehicle Load</td><td>{{ iot_summary.max_load }}%</td></tr>
+                <tr><td>Avg Temperature</td><td>{{ iot_summary.avg_temp }}°C</td></tr>
+                <tr><td>Avg Traffic Index</td><td>{{ iot_summary.avg_traffic_index }}/3</td></tr>
+                <tr><td>High Traffic Hours</td><td>{{ iot_summary.high_traffic_hours }}h</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="nav-buttons">
+    <a href="{{ url_for('upload') }}" class="btn btn-outline">New Dataset</a>
+    <a href="{{ url_for('forecast') }}" class="btn btn-outline">Forecast</a>
+    <a href="{{ url_for('optimization') }}" class="btn btn-outline">Optimize</a>
+    <a href="{{ url_for('rl_simulation') }}" class="btn btn-outline">RL Agent</a>
+</div>
+
+<script>
+var fcChart = {{ forecast_chart | safe }};
+var ptChart = {{ pareto_chart_json | safe }};
+var rlChart = {{ rl_chart | safe }};
+var iotChart = {{ iot_chart_json | safe }};
+
+Plotly.newPlot('dash-forecast', fcChart.data, fcChart.layout, {responsive: true});
+Plotly.newPlot('dash-pareto', ptChart.data, ptChart.layout, {responsive: true});
+Plotly.newPlot('dash-rl', rlChart.data, rlChart.layout, {responsive: true});
+Plotly.newPlot('dash-iot', iotChart.data, iotChart.layout, {responsive: true});
+</script>
+{% endblock %}

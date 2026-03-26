@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}RL Agent Simulation{% endblock %}
+{% block content %}
+<div class="page-header">
+    <h1>Reinforcement Learning Agent</h1>
+    <p>Q-Learning agent trained over 300 episodes. Adapts decisions based on real-time IoT conditions.</p>
+</div>
+
+<div class="two-col-layout">
+    <div class="card">
+        <h2>Current IoT State (Input)</h2>
+        <div class="iot-status-grid">
+            <div class="iot-item">
+                <div class="iot-icon">🚦</div>
+                <div class="iot-label">Traffic</div>
+                <div class="iot-value iot-{{ iot_snapshot.traffic }}">{{ iot_snapshot.traffic | upper }}</div>
+            </div>
+            <div class="iot-item">
+                <div class="iot-icon">🚛</div>
+                <div class="iot-label">Vehicle Load</div>
+                <div class="iot-value">{{ iot_snapshot.vehicle_load }}%</div>
+            </div>
+            <div class="iot-item">
+                <div class="iot-icon">🌡️</div>
+                <div class="iot-label">Temperature</div>
+                <div class="iot-value">{{ iot_snapshot.temperature }}°C</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card highlight-card">
+        <h2>RL Agent Decision</h2>
+        <div class="rl-decision">
+            <div class="decision-item">
+                <span class="decision-label">State</span>
+                <span class="decision-value">Demand: {{ result.best_decision.state.demand }},
+                Traffic: {{ result.best_decision.state.traffic }}</span>
+            </div>
+            <div class="decision-item">
+                <span class="decision-label">Selected Supplier</span>
+                <span class="decision-value text-green"><strong>{{ result.best_decision.supplier }}</strong></span>
+            </div>
+            <div class="decision-item">
+                <span class="decision-label">Selected Route</span>
+                <span class="decision-value text-blue"><strong>{{ result.best_decision.route }}</strong></span>
+            </div>
+            <div class="decision-item">
+                <span class="decision-label">Expected Reward</span>
+                <span class="decision-value"><strong>{{ result.best_decision.expected_reward }}</strong></span>
+            </div>
+            <div class="decision-item">
+                <span class="decision-label">Action Index</span>
+                <span class="decision-value">{{ result.best_decision.action }}</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <h2>Reward Trend Over Training ({{ result.training_episodes }} Episodes)</h2>
+    <p class="card-desc">The purple line shows smoothed reward. As the agent learns, rewards increase and stabilize.</p>
+    <div id="rl-chart" class="chart-container"></div>
+</div>
+
+<div class="card">
+    <h2>How Q-Learning Works Here</h2>
+    <div class="info-boxes">
+        <div class="info-box">
+            <h4>States (125 total)</h4>
+            <p>Demand level (5) × Traffic level (5) × Supplier availability (5)</p>
+        </div>
+        <div class="info-box">
+            <h4>Actions (25)</h4>
+            <p>5 Suppliers × 5 Routes = 25 possible supplier-route combinations</p>
+        </div>
+        <div class="info-box">
+            <h4>Reward</h4>
+            <p>Based on reliability bonus minus cost, delivery time, and availability penalties</p>
+        </div>
+        <div class="info-box">
+            <h4>Learning</h4>
+            <p>ε-greedy exploration, α=0.1, γ=0.9. Epsilon decays from 1.0 to 0.05</p>
+        </div>
+    </div>
+</div>
+
+<div class="nav-buttons">
+    <a href="{{ url_for('optimization') }}" class="btn btn-outline">&larr; Back to Optimization</a>
+    <a href="{{ url_for('iot') }}" class="btn btn-primary">Next: IoT Simulation &rarr;</a>
+</div>
+
+<script>
+var chartData = {{ chart_json | safe }};
+Plotly.newPlot('rl-chart', chartData.data, chartData.layout, {responsive: true});
+</script>
+{% endblock %}

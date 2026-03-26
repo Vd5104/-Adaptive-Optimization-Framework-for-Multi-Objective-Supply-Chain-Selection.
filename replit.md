@@ -2,7 +2,43 @@
 
 ## Overview
 
-pnpm workspace monorepo using TypeScript. Each package manages its own dependencies.
+This workspace contains two main projects:
+1. **Supply Chain AI** — A Python Flask web application (primary project)
+2. **pnpm monorepo** — TypeScript API/canvas infrastructure
+
+## Supply Chain AI (Flask App)
+
+Located at `supply-chain-app/`. A complete AI-powered supply chain prototype using Python/Flask.
+
+### Stack
+- **Backend**: Python 3.11, Flask
+- **ML**: scikit-learn (Random Forest)
+- **Optimization**: Custom Pareto/NSGA-II
+- **RL**: Custom Q-Learning
+- **Visualization**: Plotly
+- **Frontend**: HTML + CSS + Vanilla JS (Jinja2 templates)
+- **Storage**: In-memory only (no database)
+
+### Structure
+```
+supply-chain-app/
+├── app.py                    # Main Flask app (port 5000)
+├── modules/
+│   ├── forecasting.py        # Random Forest demand forecasting
+│   ├── optimization.py       # Multi-objective Pareto optimization
+│   ├── rl_agent.py           # Q-Learning RL agent
+│   └── iot_simulator.py      # IoT sensor simulation
+├── templates/                # Jinja2 HTML templates
+├── static/css/style.css      # Application styles
+└── utils/chart_helpers.py    # Plotly chart builders
+```
+
+### Workflow
+- **Supply Chain AI** workflow runs `python app.py` on port 5000
+
+---
+
+## Node.js Monorepo
 
 ## Stack
 

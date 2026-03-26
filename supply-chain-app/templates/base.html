@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Supply Chain AI{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-brand">
+            <span class="brand-icon">⛓️</span>
+            Supply Chain AI
+        </div>
+        <ul class="nav-links">
+            <li><a href="{{ url_for('home') }}" {% if request.endpoint == 'home' %}class="active"{% endif %}>Home</a></li>
+            <li><a href="{{ url_for('upload') }}" {% if request.endpoint == 'upload' %}class="active"{% endif %}>Upload</a></li>
+            <li><a href="{{ url_for('forecast') }}" {% if request.endpoint == 'forecast' %}class="active"{% endif %}>Forecast</a></li>
+            <li><a href="{{ url_for('optimization') }}" {% if request.endpoint == 'optimization' %}class="active"{% endif %}>Optimize</a></li>
+            <li><a href="{{ url_for('rl_simulation') }}" {% if request.endpoint == 'rl_simulation' %}class="active"{% endif %}>RL Agent</a></li>
+            <li><a href="{{ url_for('iot') }}" {% if request.endpoint == 'iot' %}class="active"{% endif %}>IoT</a></li>
+            <li><a href="{{ url_for('dashboard') }}" {% if request.endpoint == 'dashboard' %}class="active"{% endif %}>Dashboard</a></li>
+        </ul>
+    </nav>
+
+    <main class="main-content">
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="footer">
+        <p>Intelligent Demand Forecasting &amp; Adaptive Optimization Framework &mdash; Multi-Objective Supply Chain Selection</p>
+    </footer>
+</body>
+</html>

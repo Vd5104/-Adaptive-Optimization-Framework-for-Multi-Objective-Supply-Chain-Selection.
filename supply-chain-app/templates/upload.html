@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Upload Dataset{% endblock %}
+{% block content %}
+<div class="page-header">
+    <h1>Upload Dataset</h1>
+    <p>Upload a CSV file with your historical demand data, or use our synthetic dataset to explore the system.</p>
+</div>
+
+{% if error %}
+<div class="alert alert-error">{{ error }}</div>
+{% endif %}
+
+<div class="card-grid two-col">
+    <div class="card">
+        <h2>Upload CSV File</h2>
+        <form method="POST" enctype="multipart/form-data">
+            <div class="form-group">
+                <label for="file">Select CSV File</label>
+                <input type="file" id="file" name="file" accept=".csv" class="file-input">
+                <p class="hint">Required columns: <code>date</code>, <code>demand</code><br>
+                Optional: <code>region</code>, <code>cost</code>, <code>delivery_time</code></p>
+            </div>
+            <button type="submit" class="btn btn-primary">Upload &amp; Forecast</button>
+        </form>
+    </div>
+
+    <div class="card">
+        <h2>Use Synthetic Dataset</h2>
+        <p>No data? No problem. We'll generate 10 years of realistic monthly demand data with seasonal patterns and trends.</p>
+        <ul class="info-list">
+            <li>120 data points (monthly)</li>
+            <li>Seasonal demand patterns</li>
+            <li>Realistic noise and trends</li>
+            <li>Columns: date, demand, region, cost, delivery_time</li>
+        </ul>
+        <form method="POST">
+            <button type="submit" class="btn btn-secondary">Use Synthetic Data</button>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <h2>CSV Format Example</h2>
+    <pre class="code-block">date,demand,region,cost,delivery_time
+2015-01-01,115.3,North,80.5,4.2
+2015-02-01,108.7,South,75.0,3.8
+2015-03-01,125.1,East,90.2,5.1
+...</pre>
+</div>
+{% endblock %}

@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Demand Forecast{% endblock %}
+{% block content %}
+<div class="page-header">
+    <h1>Demand Forecast</h1>
+    <p>Random Forest model trained on historical data. Predicting future demand for the next 12 months.</p>
+</div>
+
+<div class="metrics-row">
+    <div class="metric-card">
+        <div class="metric-label">Model</div>
+        <div class="metric-value">Random Forest</div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-label">RMSE</div>
+        <div class="metric-value text-blue">{{ result.metrics.rmse }}</div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-label">MAPE (%)</div>
+        <div class="metric-value text-green">{{ result.metrics.mape }}</div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-label">Training Points</div>
+        <div class="metric-value">{{ result.train_actual | length }}</div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-label">Test Points</div>
+        <div class="metric-value">{{ result.test_actual | length }}</div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-label">Forecast Horizon</div>
+        <div class="metric-value">12 months</div>
+    </div>
+</div>
+
+<div class="card">
+    <h2>Actual vs Predicted Demand</h2>
+    <div id="forecast-chart" class="chart-container"></div>
+</div>
+
+<div class="card">
+    <h2>12-Month Future Forecast</h2>
+    <div class="table-wrapper">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Date</th>
+                    <th>Predicted Demand</th>
+                    <th>Trend</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for i in range(result.future_dates | length) %}
+                <tr>
+                    <td>{{ i + 1 }}</td>
+                    <td>{{ result.future_dates[i] }}</td>
+                    <td><strong>{{ result.future_predicted[i] }}</strong></td>
+                    <td>
+                        {% if i == 0 %}
+                            <span class="badge badge-blue">Start</span>
+                        {% elif result.future_predicted[i] > result.future_predicted[i-1] %}
+                            <span class="badge badge-green">↑ Up</span>
+                        {% elif result.future_predicted[i] < result.future_predicted[i-1] %}
+                            <span class="badge badge-red">↓ Down</span>
+                        {% else %}
+                            <span class="badge badge-gray">→ Stable</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="nav-buttons">
+    <a href="{{ url_for('upload') }}" class="btn btn-outline">&larr; Back to Upload</a>
+    <a href="{{ url_for('optimization') }}" class="btn btn-primary">Next: Optimize Routes &rarr;</a>
+</div>
+
+<script>
+var chartData = {{ chart_json | safe }};
+Plotly.newPlot('forecast-chart', chartData.data, chartData.layout, {responsive: true});
+</script>
+{% endblock %}

@@ -1,0 +1,162 @@
+Build a complete working prototype of the project:
+
+"An Intelligent Demand Forecasting and Adaptive Optimization Framework for Multi-Objective Supply Chain Selection"
+
+STRICT REQUIREMENTS:
+- Use ONLY Python (Flask for backend)
+- DO NOT use React, Node.js, Vite, Express
+- DO NOT use any external database (NO PostgreSQL, MongoDB)
+- Use ONLY in-memory storage (Python dictionaries/lists)
+- Code must run locally on Windows without errors
+- Create a clean, minimal UI using HTML + CSS + basic JS
+
+-----------------------------------------------------
+
+PROJECT FEATURES:
+
+1. Demand Forecasting Module
+- Input: Historical demand dataset (CSV upload)
+- Use ML models:
+  - Random Forest OR XGBoost (preferred)
+- Output:
+  - Predicted demand values
+  - Accuracy metrics (MAPE, RMSE)
+- Show graph of actual vs predicted demand
+
+-----------------------------------------------------
+
+2. Multi-Objective Optimization Module
+- Objectives:
+  - Minimize cost
+  - Minimize delivery time
+  - Minimize carbon emissions
+  - Maximize service level
+
+- Implement:
+  - Genetic Algorithm OR NSGA-II (use pymoo or simple custom GA)
+
+- Output:
+  - Pareto optimal solutions
+  - Table of best supplier + route combinations
+
+-----------------------------------------------------
+
+3. Reinforcement Learning Module
+- Implement simple Q-Learning or DQN (basic version)
+- Environment:
+  - States: demand, traffic, supplier availability
+  - Actions: select supplier + route
+  - Reward:
+    - Lower cost → higher reward
+    - Faster delivery → higher reward
+
+- Output:
+  - Adaptive decision (best route/supplier)
+  - Reward graph
+
+-----------------------------------------------------
+
+4. IoT Simulation Layer
+- Simulate real-time data:
+  - Traffic conditions (low/medium/high)
+  - Vehicle load
+  - Temperature
+
+- Update RL decisions dynamically based on simulated inputs
+
+-----------------------------------------------------
+
+5. Integration (CORE PART)
+- Connect:
+  Forecasting → Optimization → RL → IoT
+
+FLOW:
+User uploads dataset →
+Forecast demand →
+Optimize routes →
+RL adapts decisions →
+Display final result
+
+-----------------------------------------------------
+
+6. Web Interface (Flask)
+Create pages:
+
+1. Home Page
+2. Upload Dataset Page
+3. Forecast Results Page
+4. Optimization Results Page
+5. RL Simulation Page
+6. Final Dashboard
+
+Dashboard should display:
+- Forecast graph
+- Pareto front (scatter plot)
+- Best route + supplier
+- Performance metrics
+
+-----------------------------------------------------
+
+7. Visualization
+- Use matplotlib / plotly
+- Show:
+  - Demand forecast graph
+  - Pareto front graph
+  - RL reward trend
+
+-----------------------------------------------------
+
+8. File Structure
+Organize code cleanly:
+
+/app.py
+/modules/
+    forecasting.py
+    optimization.py
+    rl_agent.py
+    iot_simulator.py
+/templates/
+/static/
+/utils/
+
+-----------------------------------------------------
+
+9. Sample Dataset
+- If user doesn't upload, generate synthetic dataset:
+  - columns: date, demand, region, cost, delivery_time
+
+-----------------------------------------------------
+
+10. README (VERY IMPORTANT)
+Create a proper README with:
+- Project overview
+- Features
+- Tech stack
+- Step-by-step setup instructions for Windows
+- How to run:
+    pip install -r requirements.txt
+    python app.py
+
+-----------------------------------------------------
+
+11. Additional Requirements
+- Code must be simple and readable
+- Add comments explaining logic
+- Avoid overcomplex implementations
+- Ensure app runs without errors on first run
+
+-----------------------------------------------------
+
+OUTPUT:
+- Fully working Flask web app
+- All modules integrated
+- Graphs and results visible in browser
+- No external dependencies except Python libraries
+
+-----------------------------------------------------
+
+IMPORTANT:
+This is a college prototype, so prioritize:
+- Functionality over perfection
+- Simulated data where needed
+- Clean demonstration of concepts (ML + Optimization + RL + IoT)
