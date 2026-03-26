@@ -1,0 +1,21 @@
+kind = "web"
+previewPath = "/"
+title = "Supply Chain AI"
+version = "1.0.0"
+id = "artifacts/supply-chain-ai"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 5000
+
+[services.development]
+run = "cd /home/runner/workspace/supply-chain-app && python app.py"
+
+[services.env]
+PORT = "5000"
