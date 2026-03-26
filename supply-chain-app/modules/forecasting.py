@@ -8,6 +8,12 @@ import pandas as pd
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.metrics import mean_squared_error
 
+_trained_model = None
+_model_feature_cols = [
+    "month", "year", "quarter", "month_sin", "month_cos",
+    "row_index", "lag_1", "lag_3", "lag_12", "rolling_mean_3"
+]
+
 
 def generate_synthetic_dataset():
     """Generate a synthetic demand dataset if user does not upload one."""
@@ -52,14 +58,14 @@ def run_forecast(df, horizon=12):
     """
     Train a Random Forest model and return forecast results.
     horizon: number of future months to predict (1-24).
+    Stores the trained model globally for single-point predictions.
     """
+    global _trained_model
+
     horizon = max(1, min(24, int(horizon)))
     df = engineer_features(df)
 
-    feature_cols = [
-        "month", "year", "quarter", "month_sin", "month_cos",
-        "row_index", "lag_1", "lag_3", "lag_12", "rolling_mean_3"
-    ]
+    feature_cols = _model_feature_cols
 
     X = df[feature_cols].values
     y = df["demand"].values
@@ -72,12 +78,18 @@ def run_forecast(df, horizon=12):
     model = RandomForestRegressor(n_estimators=100, random_state=42)
     model.fit(X_train, y_train)
 
+    _trained_model = {
+        "model": model,
+        "last_row_index": int(df.iloc[-1]["row_index"]),
+        "recent_demand": list(df["demand"].values[-12:]),
+        "last_date": df["date"].iloc[-1],
+    }
+
     y_pred = model.predict(X_test)
 
     rmse = float(np.sqrt(mean_squared_error(y_test, y_pred)))
     mape = float(np.mean(np.abs((y_test - y_pred) / (y_test + 1e-9))) * 100)
 
-    # Future forecast for `horizon` months
     last_row = df.iloc[-1]
     last_index = int(last_row["row_index"])
     future_dates = []
@@ -120,3 +132,55 @@ def run_forecast(df, horizon=12):
         },
         "horizon": horizon
     }
+
+
+def predict_single_point(month, year):
+    """
+    Predict demand for a specific month/year using the stored trained model.
+    Returns predicted demand or None if model hasn't been trained yet.
+    """
+    global _trained_model
+    if _trained_model is None:
+        return None
+
+    model = _trained_model["model"]
+    last_idx = _trained_model["last_row_index"]
+    last_date = _trained_model["last_date"]
+    recent_demand = list(_trained_model["recent_demand"])
+
+    target = pd.Timestamp(year=int(year), month=int(month), day=1)
+
+    months_ahead = (target.year - last_date.year) * 12 + (target.month - last_date.month)
+    if months_ahead <= 0:
+        months_ahead = 1
+
+    cur_demand = list(recent_demand)
+    cur_idx = last_idx
+    pred_val = None
+
+    for i in range(1, months_ahead + 1):
+        step_date = last_date + pd.DateOffset(months=i)
+        m = step_date.month
+        y_val = step_date.year
+        q = (m - 1) // 3 + 1
+        cur_idx += 1
+        lag1 = cur_demand[-1]
+        lag3 = cur_demand[-3] if len(cur_demand) >= 3 else cur_demand[0]
+        lag12 = cur_demand[-12] if len(cur_demand) >= 12 else cur_demand[0]
+        roll3 = float(np.mean(cur_demand[-3:])) if len(cur_demand) >= 3 else lag1
+        import math
+        features = [[
+            m, y_val, q,
+            math.sin(2 * math.pi * m / 12),
+            math.cos(2 * math.pi * m / 12),
+            cur_idx, lag1, lag3, lag12, roll3
+        ]]
+        pred_val = float(model.predict(features)[0])
+        cur_demand.append(pred_val)
+
+    return round(pred_val, 2) if pred_val is not None else None
+
+
+def get_model_trained():
+    """Check if model has been trained."""
+    return _trained_model is not None

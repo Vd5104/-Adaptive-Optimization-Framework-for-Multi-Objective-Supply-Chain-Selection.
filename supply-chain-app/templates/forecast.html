@@ -3,10 +3,40 @@
 {% block content %}
 <div class="page-header">
     <h1>Demand Forecast</h1>
-    <p>Random Forest model trained on historical data. Predicting future demand for the next <strong>{{ horizon }}</strong> months.</p>
+    <p>Random Forest model trained on
+        {% if dataset_source == 'uploaded' %}
+            <strong>your uploaded CSV data</strong>
+        {% elif dataset_source == 'synthetic' %}
+            <strong>synthetic dataset</strong> (auto-generated)
+        {% else %}
+            historical data
+        {% endif %}.
+        Predicting future demand for the next <strong>{{ horizon }}</strong> months.
+    </p>
 </div>
 
-<!-- Interactive horizon control -->
+{% if dataset_source == 'uploaded' and dataset_stats %}
+<div class="pipeline-banner pipeline-success" style="display:flex; align-items:center; gap:0.75rem;">
+    <span style="font-size:1.4rem;">&#9989;</span>
+    <div>
+        <strong>Real Data Active</strong> &mdash;
+        Model trained on <strong>{{ dataset_stats.rows }} rows</strong> of your uploaded data
+        ({{ dataset_stats.date_min[:10] if dataset_stats.date_min else '' }}
+         &rarr; {{ dataset_stats.date_max[:10] if dataset_stats.date_max else '' }}).
+        Avg demand: <strong>{{ dataset_stats.demand_mean }}</strong> units.
+    </div>
+</div>
+{% elif dataset_source == 'synthetic' %}
+<div class="pipeline-banner" style="background:#f0f9ff; border:1px solid #bae6fd; color:#0369a1; display:flex; align-items:center; gap:0.75rem;">
+    <span style="font-size:1.4rem;">&#128200;</span>
+    <div>
+        <strong>Synthetic Dataset Active</strong> &mdash;
+        Using auto-generated data with seasonal patterns.
+        <a href="{{ url_for('upload') }}" style="color:#0369a1; font-weight:700;">Upload your own CSV</a> for real forecasts.
+    </div>
+</div>
+{% endif %}
+
 <div class="card interactive-card">
     <h2>Configure Forecast</h2>
     <form method="POST" class="inline-form">
@@ -25,7 +55,7 @@
 <div class="metrics-row">
     <div class="metric-card">
         <div class="metric-label">Model</div>
-        <div class="metric-value">Random Forest</div>
+        <div class="metric-value" style="font-size:1rem;">Random Forest</div>
     </div>
     <div class="metric-card">
         <div class="metric-label">RMSE</div>
@@ -44,8 +74,8 @@
         <div class="metric-value">{{ result.test_actual | length }}</div>
     </div>
     <div class="metric-card">
-        <div class="metric-label">Forecast Horizon</div>
-        <div class="metric-value">{{ horizon }} months</div>
+        <div class="metric-label">Horizon</div>
+        <div class="metric-value">{{ horizon }} mo</div>
     </div>
 </div>
 
@@ -76,11 +106,11 @@
                         {% if i == 0 %}
                             <span class="badge badge-blue">Start</span>
                         {% elif result.future_predicted[i] > result.future_predicted[i-1] %}
-                            <span class="badge badge-green">↑ Up</span>
+                            <span class="badge badge-green">&#8593; Up</span>
                         {% elif result.future_predicted[i] < result.future_predicted[i-1] %}
-                            <span class="badge badge-red">↓ Down</span>
+                            <span class="badge badge-red">&#8595; Down</span>
                         {% else %}
-                            <span class="badge badge-gray">→ Stable</span>
+                            <span class="badge badge-gray">&#8594; Stable</span>
                         {% endif %}
                     </td>
                 </tr>
@@ -92,6 +122,7 @@
 
 <div class="nav-buttons">
     <a href="{{ url_for('upload') }}" class="btn btn-outline">&larr; Back to Upload</a>
+    <a href="{{ url_for('predict') }}" class="btn btn-outline">&#10024; Smart Query</a>
     <a href="{{ url_for('optimization') }}" class="btn btn-primary">Next: Optimize Routes &rarr;</a>
 </div>
 

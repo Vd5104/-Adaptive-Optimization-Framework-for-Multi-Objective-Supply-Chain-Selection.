@@ -11,7 +11,7 @@ import csv
 import pandas as pd
 from flask import Flask, render_template, request, jsonify, redirect, url_for, make_response
 
-from modules.forecasting import run_forecast, generate_synthetic_dataset
+from modules.forecasting import run_forecast, generate_synthetic_dataset, predict_single_point, get_model_trained
 from modules.optimization import run_optimization
 from modules.rl_agent import run_rl_simulation, get_best_action, train_q_agent
 from modules.iot_simulator import generate_iot_history, generate_iot_snapshot, get_iot_summary
@@ -23,6 +23,8 @@ app.secret_key = "supply-chain-secret-key-2024"
 # In-memory storage (no database)
 storage = {
     "dataset": None,
+    "dataset_source": None,
+    "dataset_stats": None,
     "forecast_result": None,
     "opt_result": None,
     "rl_result": None,
@@ -30,6 +32,25 @@ storage = {
     "iot_history": None,
     "iot_snapshot": None,
 }
+
+
+def compute_dataset_stats(df):
+    """Compute summary statistics for the uploaded dataset."""
+    stats = {
+        "rows": len(df),
+        "columns": list(df.columns),
+        "date_min": str(df["date"].min()) if "date" in df.columns else "N/A",
+        "date_max": str(df["date"].max()) if "date" in df.columns else "N/A",
+        "demand_min": round(float(df["demand"].min()), 2) if "demand" in df.columns else 0,
+        "demand_max": round(float(df["demand"].max()), 2) if "demand" in df.columns else 0,
+        "demand_mean": round(float(df["demand"].mean()), 2) if "demand" in df.columns else 0,
+        "demand_std": round(float(df["demand"].std()), 2) if "demand" in df.columns else 0,
+        "has_region": "region" in df.columns,
+        "has_cost": "cost" in df.columns,
+        "has_delivery": "delivery_time" in df.columns,
+        "sample_rows": df.head(5).to_dict(orient="records"),
+    }
+    return stats
 
 
 # ── Home ──────────────────────────────────────────────────────────────────────
@@ -52,7 +73,8 @@ def upload():
                     return render_template("upload.html",
                         error="CSV must have at least 'date' and 'demand' columns.")
                 storage["dataset"] = df
-                # Clear cached results when new data is uploaded
+                storage["dataset_source"] = "uploaded"
+                storage["dataset_stats"] = compute_dataset_stats(df)
                 storage["forecast_result"] = None
                 storage["opt_result"] = None
                 storage["rl_result"] = None
@@ -60,12 +82,45 @@ def upload():
             except Exception as e:
                 return render_template("upload.html", error=f"Error reading file: {str(e)}")
         else:
-            storage["dataset"] = generate_synthetic_dataset()
+            df = generate_synthetic_dataset()
+            storage["dataset"] = df
+            storage["dataset_source"] = "synthetic"
+            storage["dataset_stats"] = compute_dataset_stats(df)
             storage["forecast_result"] = None
             storage["opt_result"] = None
             storage["rl_result"] = None
             return redirect(url_for("forecast"))
     return render_template("upload.html")
+
+
+@app.route("/sc/upload-ajax", methods=["POST"])
+def sc_upload_ajax():
+    """AJAX endpoint: upload CSV, validate, store, return preview stats as JSON."""
+    use_synthetic = request.form.get("use_synthetic") == "1"
+
+    if use_synthetic:
+        df = generate_synthetic_dataset()
+        source = "synthetic"
+    elif "file" in request.files and request.files["file"].filename:
+        f = request.files["file"]
+        try:
+            df = pd.read_csv(f)
+        except Exception as e:
+            return jsonify({"ok": False, "error": f"Could not parse CSV: {str(e)}"}), 400
+        if not {"date", "demand"}.issubset(df.columns):
+            return jsonify({"ok": False, "error": "CSV must have 'date' and 'demand' columns."}), 400
+        source = "uploaded"
+    else:
+        return jsonify({"ok": False, "error": "No file provided."}), 400
+
+    storage["dataset"] = df
+    storage["dataset_source"] = source
+    storage["dataset_stats"] = compute_dataset_stats(df)
+    storage["forecast_result"] = None
+    storage["opt_result"] = None
+    storage["rl_result"] = None
+
+    return jsonify({"ok": True, "source": source, "stats": storage["dataset_stats"]})
 
 
 @app.route("/sample-csv")
@@ -85,11 +140,13 @@ def sample_csv():
 @app.route("/forecast", methods=["GET", "POST"])
 def forecast():
     if storage["dataset"] is None:
-        storage["dataset"] = generate_synthetic_dataset()
+        df = generate_synthetic_dataset()
+        storage["dataset"] = df
+        storage["dataset_source"] = "synthetic"
+        storage["dataset_stats"] = compute_dataset_stats(df)
 
     df = storage["dataset"]
 
-    # Allow custom forecast via POST (interactive input)
     horizon = 12
     if request.method == "POST":
         try:
@@ -102,7 +159,14 @@ def forecast():
     storage["forecast_result"] = result
 
     chart = forecast_chart(result)
-    return render_template("forecast.html", result=result, chart_json=json.dumps(chart), horizon=horizon)
+    return render_template(
+        "forecast.html",
+        result=result,
+        chart_json=json.dumps(chart),
+        horizon=horizon,
+        dataset_source=storage.get("dataset_source", "unknown"),
+        dataset_stats=storage.get("dataset_stats"),
+    )
 
 
 # ── Optimization ──────────────────────────────────────────────────────────────
@@ -114,7 +178,6 @@ def optimization():
         preds = storage["forecast_result"].get("future_predicted", [150])
         demand = int(preds[0]) if preds else 150
 
-    # Allow user to override demand via POST
     if request.method == "POST":
         try:
             demand = int(request.form.get("demand", demand))
@@ -139,7 +202,6 @@ def rl_simulation():
     iot_snapshot = generate_iot_snapshot()
     storage["iot_snapshot"] = iot_snapshot
 
-    # Allow user to set state manually
     demand_level = None
     traffic_level = None
     avail_level = None
@@ -148,7 +210,6 @@ def rl_simulation():
         demand_level = request.form.get("demand_level", None)
         traffic_level = request.form.get("traffic_level", None)
         avail_level = request.form.get("avail_level", None)
-        # Override IoT snapshot with user input
         if traffic_level:
             iot_snapshot["traffic"] = {"light": "low", "moderate": "medium", "heavy": "high"}.get(traffic_level, "medium")
 
@@ -189,12 +250,102 @@ def iot():
         chart_json=json.dumps(chart))
 
 
+# ── Smart Query / Custom Prediction ──────────────────────────────────────────
+
+@app.route("/predict", methods=["GET", "POST"])
+def predict():
+    """
+    New feature: give custom inputs, get AI-powered output.
+    Two modes:
+      1. Demand Forecast: enter month + year → predicted demand
+      2. Logistics Optimizer: enter demand amount → best supplier/route
+    """
+    mode = request.form.get("mode", "demand") if request.method == "POST" else request.args.get("mode", "demand")
+
+    demand_result = None
+    logistics_result = None
+    model_ready = get_model_trained()
+
+    if request.method == "POST":
+        if mode == "demand":
+            month = request.form.get("month", "")
+            year = request.form.get("year", "")
+            if month and year:
+                try:
+                    month = int(month)
+                    year = int(year)
+                    if not model_ready:
+                        if storage["dataset"] is None:
+                            df = generate_synthetic_dataset()
+                            storage["dataset"] = df
+                            storage["dataset_source"] = "synthetic"
+                            storage["dataset_stats"] = compute_dataset_stats(df)
+                        run_forecast(storage["dataset"])
+                        model_ready = True
+
+                    pred = predict_single_point(month, year)
+                    if pred is not None:
+                        import calendar
+                        month_name = calendar.month_name[month]
+                        demand_result = {
+                            "month": month,
+                            "year": year,
+                            "month_name": month_name,
+                            "predicted_demand": pred,
+                            "confidence": "High" if model_ready else "Low",
+                        }
+                except (ValueError, TypeError) as e:
+                    demand_result = {"error": str(e)}
+
+        elif mode == "logistics":
+            try:
+                demand_val = int(request.form.get("demand_val", 150))
+                demand_val = max(10, min(5000, demand_val))
+                opt = run_optimization(demand=demand_val)
+                best = opt["best_solution"]
+                pareto = opt["pareto_solutions"]
+                logistics_result = {
+                    "demand": demand_val,
+                    "best_supplier": best["supplier_name"],
+                    "best_route": best["route_name"],
+                    "cost": best["cost"],
+                    "delivery_time": best["delivery_time"],
+                    "carbon_emissions": best["carbon_emissions"],
+                    "service_level": best["service_level"],
+                    "pareto_count": opt["num_pareto"],
+                    "all_pareto": pareto,
+                }
+            except (ValueError, TypeError) as e:
+                logistics_result = {"error": str(e)}
+
+    import datetime
+    current_year = datetime.datetime.now().year
+    months = [
+        (1, "January"), (2, "February"), (3, "March"), (4, "April"),
+        (5, "May"), (6, "June"), (7, "July"), (8, "August"),
+        (9, "September"), (10, "October"), (11, "November"), (12, "December"),
+    ]
+
+    return render_template(
+        "predict.html",
+        mode=mode,
+        model_ready=model_ready,
+        demand_result=demand_result,
+        logistics_result=logistics_result,
+        current_year=current_year,
+        months=months,
+    )
+
+
 # ── Dashboard ─────────────────────────────────────────────────────────────────
 
 @app.route("/dashboard")
 def dashboard():
     if storage["dataset"] is None:
-        storage["dataset"] = generate_synthetic_dataset()
+        df = generate_synthetic_dataset()
+        storage["dataset"] = df
+        storage["dataset_source"] = "synthetic"
+        storage["dataset_stats"] = compute_dataset_stats(df)
     if storage["forecast_result"] is None:
         storage["forecast_result"] = run_forecast(storage["dataset"])
     if storage["opt_result"] is None:
@@ -227,11 +378,10 @@ def dashboard():
         iot_chart_json=json.dumps(iot_chart(iot_h)))
 
 
-# ── SC API routes (NOT under /api to avoid Express conflict) ──────────────────
+# ── SC API routes ─────────────────────────────────────────────────────────────
 
 @app.route("/sc/iot-refresh")
 def sc_iot_refresh():
-    """Return a fresh IoT snapshot as JSON."""
     snapshot = generate_iot_snapshot()
     storage["iot_snapshot"] = snapshot
     return jsonify(snapshot)
@@ -239,9 +389,11 @@ def sc_iot_refresh():
 
 @app.route("/sc/run-all", methods=["POST"])
 def sc_run_all():
-    """Re-run the full pipeline and return JSON summary."""
     if storage["dataset"] is None:
-        storage["dataset"] = generate_synthetic_dataset()
+        df = generate_synthetic_dataset()
+        storage["dataset"] = df
+        storage["dataset_source"] = "synthetic"
+        storage["dataset_stats"] = compute_dataset_stats(df)
 
     fc = run_forecast(storage["dataset"])
     storage["forecast_result"] = fc
@@ -275,7 +427,6 @@ def sc_run_all():
 
 @app.route("/sc/optimize", methods=["POST"])
 def sc_optimize():
-    """Run optimization with a custom demand value and return JSON."""
     data = request.get_json(silent=True) or {}
     try:
         demand = int(data.get("demand", 150))
@@ -301,13 +452,11 @@ def sc_optimize():
 
 @app.route("/sc/rl-decide", methods=["POST"])
 def sc_rl_decide():
-    """Return RL agent decision for given state."""
     data = request.get_json(silent=True) or {}
     demand_level = data.get("demand_level", "medium")
     traffic_level = data.get("traffic_level", "moderate")
     avail_level = data.get("avail_level", "normal")
 
-    # Use cached Q-table if available, otherwise train fresh
     if storage["rl_qtable"] is not None:
         Q = storage["rl_qtable"]
     else:

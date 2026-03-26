@@ -10,45 +10,191 @@
 <div class="alert alert-error">{{ error }}</div>
 {% endif %}
 
-<div class="card-grid two-col">
-    <div class="card">
-        <h2>Upload CSV File</h2>
-        <form method="POST" enctype="multipart/form-data">
+<div id="upload-area">
+    <div class="card-grid two-col">
+        <div class="card">
+            <h2>Upload CSV File</h2>
             <div class="form-group">
                 <label for="file">Select CSV File</label>
-                <input type="file" id="file" name="file" accept=".csv" class="file-input">
+                <input type="file" id="file" name="file" accept=".csv" class="file-input" onchange="onFileSelected(this)">
                 <p class="hint">Required columns: <code>date</code>, <code>demand</code><br>
                 Optional: <code>region</code>, <code>cost</code>, <code>delivery_time</code></p>
             </div>
-            <button type="submit" class="btn btn-primary">Upload &amp; Forecast</button>
-        </form>
+            <button id="upload-btn" class="btn btn-primary" onclick="uploadFile()" disabled>
+                Upload &amp; Forecast
+            </button>
+        </div>
+
+        <div class="card">
+            <h2>Use Synthetic Dataset</h2>
+            <p>No data? No problem. We'll generate 10 years of realistic monthly demand data with seasonal patterns and trends.</p>
+            <ul class="info-list">
+                <li>120 data points (monthly)</li>
+                <li>Seasonal demand patterns</li>
+                <li>Realistic noise and trends</li>
+                <li>Columns: date, demand, region, cost, delivery_time</li>
+            </ul>
+            <button class="btn btn-secondary" onclick="useSynthetic()">Use Synthetic Data</button>
+        </div>
     </div>
 
     <div class="card">
-        <h2>Use Synthetic Dataset</h2>
-        <p>No data? No problem. We'll generate 10 years of realistic monthly demand data with seasonal patterns and trends.</p>
-        <ul class="info-list">
-            <li>120 data points (monthly)</li>
-            <li>Seasonal demand patterns</li>
-            <li>Realistic noise and trends</li>
-            <li>Columns: date, demand, region, cost, delivery_time</li>
-        </ul>
-        <form method="POST">
-            <button type="submit" class="btn btn-secondary">Use Synthetic Data</button>
-        </form>
-    </div>
-</div>
-
-<div class="card">
-    <h2>CSV Format Example</h2>
-    <p class="card-desc">Your CSV needs at least a <strong>date</strong> column (YYYY-MM-DD) and a <strong>demand</strong> column (numeric). Download the sample file below to use it directly.</p>
-    <pre class="code-block">date,demand,region,cost,delivery_time
+        <h2>CSV Format Example</h2>
+        <p class="card-desc">Your CSV needs at least a <strong>date</strong> column (YYYY-MM-DD) and a <strong>demand</strong> column (numeric). Download the sample file below to use it directly.</p>
+        <pre class="code-block">date,demand,region,cost,delivery_time
 2015-01-01,115.3,North,80.5,4.2
 2015-02-01,108.7,South,75.0,3.8
 2015-03-01,125.1,East,90.2,5.1
 ...</pre>
-    <a href="/sample-csv" class="btn btn-outline" style="margin-top:12px;">
-        ⬇ Download Sample CSV
-    </a>
+        <a href="/sample-csv" class="btn btn-outline" style="margin-top:12px;">
+            &#8595; Download Sample CSV
+        </a>
+    </div>
 </div>
+
+<div id="loading-area" style="display:none;">
+    <div class="card" style="text-align:center; padding: 2.5rem;">
+        <div class="spinner" style="margin: 0 auto 1rem;"></div>
+        <p style="color: var(--text-muted); font-size: 0.95rem;" id="loading-msg">Processing your data...</p>
+    </div>
+</div>
+
+<div id="preview-area" style="display:none;">
+    <div class="card" style="border-left: 4px solid var(--accent); background: #f0fdf4;">
+        <div style="display:flex; align-items:center; gap:0.75rem; margin-bottom:1rem;">
+            <span style="font-size:1.8rem;">&#9989;</span>
+            <div>
+                <h2 style="margin:0; color: #065f46;">Dataset Loaded Successfully</h2>
+                <p id="source-label" style="color: #047857; font-size:0.88rem; margin:0;"></p>
+            </div>
+        </div>
+
+        <div class="metrics-row" id="stats-row" style="margin-bottom:1rem;"></div>
+        <div id="columns-row" style="margin-bottom:1rem;"></div>
+        <div id="sample-table-wrap"></div>
+
+        <div style="margin-top:1.25rem; display:flex; gap:0.75rem; flex-wrap:wrap;">
+            <a href="/forecast" class="btn btn-primary">Run AI Forecast &#8594;</a>
+            <button class="btn btn-outline" onclick="resetUpload()">Upload Different File</button>
+        </div>
+    </div>
+</div>
+
+<style>
+.spinner {
+    width: 40px; height: 40px;
+    border: 4px solid var(--border);
+    border-top-color: var(--primary);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+</style>
+
+<script>
+function onFileSelected(input) {
+    document.getElementById('upload-btn').disabled = !input.files.length;
+}
+
+async function uploadFile() {
+    const fileInput = document.getElementById('file');
+    if (!fileInput.files.length) return;
+
+    const formData = new FormData();
+    formData.append('file', fileInput.files[0]);
+
+    showLoading('Reading and validating your CSV file...');
+    try {
+        const res = await fetch('/sc/upload-ajax', { method: 'POST', body: formData });
+        const data = await res.json();
+        if (!data.ok) {
+            hideLoading();
+            alert('Error: ' + data.error);
+            return;
+        }
+        showLoading('Preprocessing features from your real data...');
+        await new Promise(r => setTimeout(r, 400));
+        showPreview(data.stats, 'Your uploaded CSV file — ' + data.stats.rows + ' rows of real data');
+    } catch (e) {
+        hideLoading();
+        alert('Upload failed: ' + e.message);
+    }
+}
+
+async function useSynthetic() {
+    showLoading('Generating synthetic demand dataset...');
+    const formData = new FormData();
+    formData.append('use_synthetic', '1');
+    try {
+        const res = await fetch('/sc/upload-ajax', { method: 'POST', body: formData });
+        const data = await res.json();
+        if (!data.ok) {
+            hideLoading();
+            alert('Error: ' + data.error);
+            return;
+        }
+        showLoading('Preparing 10 years of seasonal demand data...');
+        await new Promise(r => setTimeout(r, 300));
+        showPreview(data.stats, 'Auto-generated synthetic dataset (10 years, monthly)');
+    } catch (e) {
+        hideLoading();
+        alert('Failed: ' + e.message);
+    }
+}
+
+function showLoading(msg) {
+    document.getElementById('upload-area').style.display = 'none';
+    document.getElementById('preview-area').style.display = 'none';
+    document.getElementById('loading-msg').textContent = msg;
+    document.getElementById('loading-area').style.display = 'block';
+}
+
+function hideLoading() {
+    document.getElementById('loading-area').style.display = 'none';
+    document.getElementById('upload-area').style.display = 'block';
+}
+
+function resetUpload() {
+    document.getElementById('preview-area').style.display = 'none';
+    document.getElementById('upload-area').style.display = 'block';
+    document.getElementById('file').value = '';
+    document.getElementById('upload-btn').disabled = true;
+}
+
+function showPreview(stats, sourceLabel) {
+    document.getElementById('loading-area').style.display = 'none';
+    document.getElementById('source-label').textContent = sourceLabel;
+
+    const statsRow = document.getElementById('stats-row');
+    statsRow.innerHTML = [
+        { label: 'Total Rows', value: stats.rows.toLocaleString() },
+        { label: 'Start Date', value: stats.date_min ? stats.date_min.slice(0,10) : 'N/A' },
+        { label: 'End Date', value: stats.date_max ? stats.date_max.slice(0,10) : 'N/A' },
+        { label: 'Min Demand', value: stats.demand_min },
+        { label: 'Max Demand', value: stats.demand_max },
+        { label: 'Avg Demand', value: stats.demand_mean },
+    ].map(function(m) {
+        return '<div class="metric-card"><div class="metric-label">' + m.label + '</div><div class="metric-value" style="font-size:1.05rem;">' + m.value + '</div></div>';
+    }).join('');
+
+    const colsRow = document.getElementById('columns-row');
+    colsRow.innerHTML = '<strong style="font-size:0.85rem; color:var(--text-muted);">COLUMNS: </strong>' +
+        stats.columns.map(function(c) {
+            return '<span class="badge badge-blue" style="margin:2px;">' + c + '</span>';
+        }).join('');
+
+    const wrap = document.getElementById('sample-table-wrap');
+    if (stats.sample_rows && stats.sample_rows.length) {
+        const cols = Object.keys(stats.sample_rows[0]);
+        const rows = stats.sample_rows.map(function(row) {
+            return '<tr>' + cols.map(function(c) {
+                return '<td>' + (row[c] != null ? row[c] : '') + '</td>';
+            }).join('') + '</tr>';
+        }).join('');
+        wrap.innerHTML = '<p style="font-size:0.82rem; color:var(--text-muted); margin-bottom:0.5rem;">Preview — first ' + stats.sample_rows.length + ' rows from your actual data:</p><div class="table-wrapper"><table class="data-table"><thead><tr>' + cols.map(function(c) { return '<th>' + c + '</th>'; }).join('') + '</tr></thead><tbody>' + rows + '</tbody></table></div>';
+    }
+
+    document.getElementById('preview-area').style.display = 'block';
+}
+</script>
 {% endblock %}
